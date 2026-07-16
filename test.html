@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>Router 连通测试</title>
+<style>
+  body { font-family: sans-serif; max-width: 600px; margin: 40px auto; background: #111; color: #eee; }
+  input { width: 100%; padding: 12px; font-size: 16px; border-radius: 8px; border: 1px solid #444; background: #222; color: #fff; margin-bottom: 10px; }
+  button { padding: 12px 24px; font-size: 16px; border-radius: 8px; border: none; background: #6366f1; color: #fff; cursor: pointer; }
+  button:disabled { opacity: 0.4; }
+  #result { margin-top: 20px; padding: 16px; border-radius: 8px; background: #1a1a2e; min-height: 40px; white-space: pre-wrap; }
+  .ok { border-left: 3px solid #22c55e; }
+  .err { border-left: 3px solid #ef4444; }
+</style>
+</head>
+<body>
+<h2>Router 连通测试</h2>
+<input id="msg" type="text" placeholder="输入消息，如：送毛巾到301" value="送毛巾到301">
+<button id="btn" onclick="test()">发送</button>
+<div id="result">等待发送...</div>
+
+<script>
+async function test() {
+  const msg = document.getElementById('msg').value;
+  const result = document.getElementById('result');
+  const btn = document.getElementById('btn');
+  btn.disabled = true;
+  result.textContent = '发送中...';
+  result.className = '';
+
+  const t0 = Date.now();
+  try {
+    const res = await fetch('http://127.0.0.1:8080/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, session_id: 'test', room_id: '301' }),
+    });
+    const data = await res.json();
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
+    result.className = 'ok';
+    result.innerHTML = `<b>${elapsed}s</b> | subtasks: ${data.subtask_count}<br><br>${data.response}`;
+    if (data.dispatch_results) {
+      data.dispatch_results.forEach(r => {
+        const s = r.success ? 'OK' : 'FAIL';
+        result.innerHTML += `<br><br><small>[${s}] ${r.display||r.agent}: ${(r.response||r.error||'').slice(0,60)}</small>`;
+      });
+    }
+  } catch(e) {
+    result.className = 'err';
+    result.textContent = '错误: ' + e.message;
+  }
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>

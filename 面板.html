@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>酒店智能助手</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #e2e8f0; --text2: #94a3b8; --brand: #6366f1;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,sans-serif; height:100vh; overflow:hidden;
+  }
+  .app{ display:flex; height:100vh; }
+
+  /* ── sidebar ── */
+  .sidebar{
+    width:290px; flex-shrink:0; background:var(--card); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; overflow-y:auto; padding:16px; gap:14px;
+  }
+  .sidebar::-webkit-scrollbar{ width:4px; }
+  .sidebar::-webkit-scrollbar-thumb{ background:var(--border); border-radius:4px; }
+  .sid-title{ font-size:18px; font-weight:700; }
+  .sid-title span{ color:var(--brand); }
+  .sid-sub{ font-size:11px; color:var(--text2); }
+  .section-title{ font-size:12px; color:var(--text2); letter-spacing:0.5px; }
+
+  /* ── agent list ── */
+  .agent-box{
+    background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px;
+  }
+  .agent-row{
+    display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px;
+    font-size:12px; margin-bottom:2px;
+  }
+  .agent-row .a-icon{ font-size:16px; }
+  .agent-row .a-name{ font-weight:500; }
+  .agent-row .a-host{ font-size:10px; color:var(--text2); margin-left:auto; }
+
+  /* ── cards ── */
+  .svc-card{
+    background:var(--bg); border:1px solid var(--border); border-radius:10px;
+    padding:10px 12px; cursor:pointer; transition:0.15s;
+    display:flex; align-items:center; gap:10px; user-select:none;
+  }
+  .svc-card + .svc-card{ margin-top:6px; }
+  .svc-card:hover{ border-color:var(--brand); background:rgba(99,102,241,0.08); }
+  .svc-card:active{ transform:scale(0.98); }
+  .svc-card.selected{ border-color:var(--brand); box-shadow:0 0 0 2px rgba(99,102,241,0.25); }
+  .svc-card .svc-icon{ font-size:22px; flex-shrink:0; }
+  .svc-card .svc-name{ font-size:13px; font-weight:600; }
+  .svc-card .svc-desc{ font-size:10px; color:var(--text2); }
+  .svc-card .check{
+    margin-left:auto; width:18px; height:18px; border-radius:50%;
+    background:var(--brand); color:#fff; font-size:10px;
+    display:none; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .svc-card.selected .check{ display:flex; }
+
+  /* ── quick ── */
+  .chips{ display:flex; flex-wrap:wrap; gap:5px; }
+  .chip{
+    padding:5px 10px; border-radius:14px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text2); font-size:11px; cursor:pointer; transition:0.15s; white-space:nowrap;
+  }
+  .chip:hover{ border-color:var(--brand); color:var(--text); background:rgba(99,102,241,0.1); }
+
+  .btn-new{
+    width:100%; padding:10px; border-radius:18px; border:1px solid var(--border);
+    background:transparent; color:var(--text2); font-size:12px; cursor:pointer; transition:0.15s;
+  }
+  .btn-new:hover{ border-color:#ef4444; color:#ef4444; }
+
+  /* ── main ── */
+  .main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+  .topbar{
+    padding:12px 20px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px; flex-shrink:0;
+  }
+  .topbar label{ font-size:12px; color:var(--text2); }
+  .topbar input{
+    width:90px; padding:6px 10px; border-radius:14px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); font-size:13px; outline:none;
+  }
+  .topbar input:focus{ border-color:var(--brand); }
+  .topbar .sid-label{ margin-left:auto; font-size:10px; color:var(--text2); }
+
+  /* ── chat ── */
+  .chat-area{
+    flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:14px;
+  }
+  .chat-area::-webkit-scrollbar{ width:4px; }
+  .chat-area::-webkit-scrollbar-thumb{ background:var(--border); border-radius:4px; }
+  .empty-chat{ text-align:center; padding:100px 20px 40px; color:var(--text2); }
+  .empty-chat .icon{ font-size:48px; display:block; margin-bottom:16px; }
+  .empty-chat h2{ font-size:20px; color:var(--text); margin-bottom:8px; }
+  .empty-chat p{ font-size:13px; line-height:1.6; }
+  .msg{ animation:in 0.25s ease; }
+  @keyframes in{ from{opacity:0;transform:translateY(6px);} to{opacity:1;transform:translateY(0);} }
+  .msg.user{ display:flex; justify-content:flex-end; }
+  .msg.user .bubble{ background:var(--brand); color:#fff; border-radius:18px 18px 4px 18px; padding:10px 16px; max-width:75%; font-size:14px; line-height:1.5; }
+  .msg.assistant .bubble{ background:var(--card); border:1px solid var(--border); border-radius:18px 18px 18px 4px; padding:10px 16px; max-width:85%; font-size:14px; line-height:1.6; }
+  .d-tags{ display:flex; gap:5px; margin-bottom:8px; flex-wrap:wrap; }
+  .d-tag{ font-size:10px; padding:2px 8px; border-radius:10px; font-weight:500; }
+  .d-tag.t0{ background:rgba(59,130,246,0.2); color:#60a5fa; }
+  .d-tag.t1{ background:rgba(245,158,11,0.2); color:#fbbf24; }
+  .d-tag.t2{ background:rgba(16,185,129,0.2); color:#34d399; }
+  .d-tag.t3{ background:rgba(139,92,246,0.2); color:#a78bfa; }
+  .msg-time{ font-size:10px; color:var(--text2); margin-top:4px; }
+  .detail-info{ margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:11px; color:var(--text2); display:flex; flex-direction:column; gap:3px; }
+  .detail-info .agent-time{ font-size:10px; color:var(--text2); margin-left:4px; }
+  .detail-info .agent-time.fast{ color:#22c55e; }
+  .detail-info .agent-time.slow{ color:#f59e0b; }
+  .loading{ display:flex; gap:4px; padding:8px 0; }
+  .loading span{ width:6px; height:6px; border-radius:50%; background:var(--brand); animation:bounce 1.2s infinite ease-in-out; }
+  .loading span:nth-child(2){ animation-delay:0.2s; }
+  .loading span:nth-child(3){ animation-delay:0.4s; }
+  @keyframes bounce{ 0%,60%,100%{ transform:translateY(0); opacity:0.3; } 30%{ transform:translateY(-5px); opacity:1; } }
+
+  /* ── input ── */
+  .input-bar{ padding:12px 20px 18px; border-top:1px solid var(--border); flex-shrink:0; }
+  .input-row{ display:flex; gap:10px; }
+  .input-row input{
+    flex:1; padding:12px 18px; border-radius:24px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); font-size:14px; outline:none;
+  }
+  .input-row input:focus{ border-color:var(--brand); }
+  .input-row input::placeholder{ color:var(--text2); }
+  .send-btn{ padding:12px 22px; border-radius:24px; background:var(--brand); color:#fff; border:none; font-size:14px; font-weight:600; cursor:pointer; transition:0.15s; }
+  .send-btn:hover{ opacity:0.9; }
+  .send-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  @media (max-width:700px){ .sidebar{ display:none; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ═══════════ 左栏 ═══════════ -->
+  <div class="sidebar">
+    <div class="sid-title">🏨 酒店<span>智能助手</span></div>
+    <div class="sid-sub">Router 调度中枢 · :8080</div>
+
+    <!-- ★ 已注册 Agent 列表（静态，不自动 ping） ★ -->
+    <div class="section-title">📡 已注册 Agent</div>
+    <div class="agent-box">
+      <div class="agent-row"><span class="a-icon">🛏️</span><span class="a-name">客房服务</span><span class="a-host">127.0.0.1:8000</span></div>
+      <div class="agent-row"><span class="a-icon">🍽️</span><span class="a-name">餐饮点餐</span><span class="a-host">192.168.252.238:8011</span></div>
+      <div class="agent-row"><span class="a-icon">💡</span><span class="a-name">智能控制</span><span class="a-host">192.168.252.4:8100</span></div>
+      <div class="agent-row"><span class="a-icon">🎫</span><span class="a-name">礼宾问询</span><span class="a-host">192.168.252.8:3009</span></div>
+    </div>
+
+    <!-- 服务选择 -->
+    <div class="section-title">🎯 选择服务（可多选）</div>
+    <div id="serviceCards">
+      <div class="svc-card" data-agent="room_service" data-task="送毛巾到" onclick="toggleCard(this)">
+        <span class="svc-icon">🛏️</span><div><div class="svc-name">客房服务</div><div class="svc-desc">补给·打扫·报修·洗衣·叫醒</div></div><span class="check">✓</span>
+      </div>
+      <div class="svc-card" data-agent="food_order" data-task="推荐" onclick="toggleCard(this)">
+        <span class="svc-icon">🍽️</span><div><div class="svc-name">餐饮点餐</div><div class="svc-desc">点餐·菜单·推荐·送餐</div></div><span class="check">✓</span>
+      </div>
+      <div class="svc-card" data-agent="smart_control" data-task="关灯" onclick="toggleCard(this)">
+        <span class="svc-icon">💡</span><div><div class="svc-name">智能控制</div><div class="svc-desc">灯光·空调·窗帘·电视</div></div><span class="check">✓</span>
+      </div>
+      <div class="svc-card" data-agent="concierge" data-task="问问" onclick="toggleCard(this)">
+        <span class="svc-icon">🎫</span><div><div class="svc-name">礼宾问询</div><div class="svc-desc">设施·周边·交通·政策</div></div><span class="check">✓</span>
+      </div>
+    </div>
+
+    <!-- 快捷 -->
+    <div class="section-title">⚡ 快捷场景</div>
+    <div class="chips">
+      <div class="chip" onclick="quickSend('关灯顺便送毛巾到301')">💡 关灯+送毛巾</div>
+      <div class="chip" onclick="quickSend('打扫房间然后看看泳池几点关门')">🧹 打扫+泳池</div>
+      <div class="chip" onclick="quickSend('调空调到26度再推荐个晚餐')">🌡️ 调温+晚餐</div>
+      <div class="chip" onclick="quickSend('送两瓶水然后开窗帘')">💧 送水+窗帘</div>
+      <div class="chip" onclick="quickSend('设明早7点叫醒再问WiFi密码')">⏰ 叫醒+WiFi</div>
+      <div class="chip" onclick="quickSend('空调坏了顺便推荐个夜宵')">🔧 报修+夜宵</div>
+    </div>
+
+    <button class="btn-new" onclick="newSession()">🔄 新对话</button>
+  </div>
+
+  <!-- ═══════════ 右栏：多轮对话 ═══════════ -->
+  <div class="main">
+    <div class="topbar">
+      <label>🏠 房号</label>
+      <input type="text" id="roomInput" placeholder="如 301">
+      <span class="sid-label" id="sessionLabel">会话: ...</span>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+      <div class="empty-chat" id="emptyChat">
+        <span class="icon">🧭</span>
+        <h2>您好，请问有什么可以帮您？</h2>
+        <p>左侧选择服务或快捷场景，也可以直接输入<br>支持多轮对话，上下文自动保持</p>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <div class="input-row">
+        <input type="text" id="msgInput" placeholder="输入多意图请求..."
+          onkeydown="if(event.key==='Enter')doSend()">
+        <button class="send-btn" id="sendBtn" onclick="doSend()">发送</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://127.0.0.1:8080/api/chat';
+
+let sessionId = genId();
+let isProcessing = false;
+let chatHistory = [];
+
+document.getElementById('sessionLabel').textContent = '会话: ' + sessionId;
+function genId(){ return 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2,6); }
+
+// ==================== 卡片 ====================
+function toggleCard(el){ el.classList.toggle('selected'); }
+
+// ==================== 聊天渲染 ====================
+function renderChat(){
+  const area = document.getElementById('chatArea');
+  const empty = document.getElementById('emptyChat');
+  if (chatHistory.length === 0) { if(empty) empty.style.display = ''; area.querySelectorAll('.msg').forEach(m=>m.remove()); return; }
+  if(empty) empty.style.display = 'none';
+  // 始终全量重渲染，避免 loading 替换时 DOM 不更新
+  area.querySelectorAll('.msg').forEach(m=>m.remove());
+  chatHistory.forEach((m,i) => appendMsg(m,i));
+  scrollBottom();
+}
+
+function appendMsg(m, idx){
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = `msg ${m.role}`; div.id = 'msg_'+idx;
+  if (m.role === 'user') {
+    div.innerHTML = `<div class="bubble">${esc(m.text)}</div>`;
+  } else if (m.text === 'loading') {
+    div.innerHTML = '<div class="bubble"><div class="loading"><span></span><span></span><span></span></div></div>';
+  } else {
+    const colors = ['t0','t1','t2','t3'];
+    const tags = (m.tags||[]).map((t,i) => `<span class="d-tag ${colors[i%4]}">${t.name}${t.ok?'':' ❌'}</span>`).join('');
+    const details = (m.details||[]).length > 1 ?
+      `<div class="detail-info">${(m.details||[]).map(d => {
+        const tStr = d.time != null ? `<span class="agent-time ${d.time<500?'fast':d.time>2000?'slow':''}">${d.time}ms</span>` : '';
+        return `<div><span>${d.name}</span>${tStr}: ${d.text.slice(0,60)}</div>`;
+      }).join('')}</div>` : '';
+    const timeStr = m.elapsed != null ? `<div class="msg-time">⏱ ${m.elapsed}ms</div>` : '';
+    div.innerHTML = `<div class="bubble">${tags?`<div class="d-tags">${tags}</div>`:''}<div>${esc(m.text)}</div>${details}${timeStr}</div>`;
+  }
+  area.appendChild(div);
+  scrollBottom();
+}
+
+function scrollBottom(){ const a=document.getElementById('chatArea'); requestAnimationFrame(()=>a.scrollTop=a.scrollHeight); }
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'); }
+
+// ==================== 发送 ====================
+async function doSend(){
+  if (isProcessing) return;
+  const cards = document.querySelectorAll('.svc-card.selected');
+  const input = document.getElementById('msgInput').value.trim();
+  const room = document.getElementById('roomInput').value.trim();
+
+  let message = '';
+  if (cards.length > 0) {
+    const parts = [];
+    cards.forEach(c => {
+      let t = c.dataset.task;
+      if (t === '送毛巾到') t = room ? `送毛巾到${room}` : '送毛巾';
+      if (t === '推荐') t = room ? `给${room}推荐菜品` : '推荐菜品';
+      if (t === '问问') t = room ? `给${room}客人解答` : '问个问题';
+      parts.push(t);
+    });
+    message = parts.join('，');
+  }
+  if (input) message = message ? message + '，' + input : input;
+  if (!message) return;
+
+  document.querySelectorAll('.svc-card.selected').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('msgInput').value = '';
+
+  chatHistory.push({role:'user', text:message});
+  chatHistory.push({role:'assistant', text:'loading'});
+  renderChat();
+  isProcessing = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  const tStart = Date.now();
+  try {
+    const res = await fetch(API, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message, session_id: sessionId, room_id: room}),
+    });
+    const data = await res.json();
+    const totalMs = Date.now() - tStart;
+    const reply = data.response || '空回复';
+    const results = data.dispatch_results || [];
+
+    const tags = results.map(r => ({name: r.display||r.agent||'', ok: r.success}));
+    const details = results.map(r => ({
+      name: r.display||r.agent||'',
+      text: r.response||r.error||'',
+      time: r.elapsed ? Math.round(r.elapsed * 1000) : null,
+    }));
+
+    const idx = chatHistory.findIndex(m => m.text === 'loading');
+    if (idx >= 0) {
+      chatHistory[idx] = {role:'assistant', text:reply, tags, details, elapsed: totalMs};
+    } else {
+      chatHistory.push({role:'assistant', text:reply, tags, details, elapsed: totalMs});
+    }
+  } catch(e) {
+    const totalMs = Date.now() - tStart;
+    const idx = chatHistory.findIndex(m => m.text === 'loading');
+    if (idx >= 0) {
+      chatHistory[idx] = {role:'assistant', text:'❌ 无法连接 Router（端口 8080），请确认服务已启动。', tags:[], details:[], elapsed: totalMs};
+    }
+  }
+
+  renderChat();
+  isProcessing = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('msgInput').focus();
+}
+
+function quickSend(text){ document.getElementById('msgInput').value = text; doSend(); }
+function newSession(){
+  sessionId = genId();
+  document.getElementById('sessionLabel').textContent = '会话: ' + sessionId;
+  chatHistory = [];
+  renderChat();
+  document.getElementById('emptyChat').style.display = '';
+}
+</script>
+</body>
+</html>
